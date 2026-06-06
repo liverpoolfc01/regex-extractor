@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>正则表达式提取器</title>
+<style>
+  :root {
+    --bg: #1a1b1e;
+    --surface: #25262b;
+    --border: #373a40;
+    --text: #c1c2c5;
+    --text-bright: #ffffff;
+    --text-dim: #909296;
+    --accent: #4c6ef5;
+    --accent-hover: #3b5bdb;
+    --green: #51cf66;
+    --red: #ff6b6b;
+    --orange: #ff922b;
+    --purple: #cc5de8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  .container { max-width: 1000px; margin: 0 auto; padding: 24px 20px; }
+  h1 {
+    font-size: 26px; font-weight: 700; color: var(--text-bright);
+    margin-bottom: 6px; display: flex; align-items: center; gap: 10px;
+  }
+  h1 small { font-size: 14px; color: var(--text-dim); font-weight: 400; }
+  .subtitle { color: var(--text-dim); font-size: 14px; margin-bottom: 24px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 600; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
+  }
+
+  .input-group { margin-bottom: 12px; }
+  .input-group:last-child { margin-bottom: 0; }
+  .input-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; color: var(--text-dim); margin-bottom: 6px;
+  }
+  textarea, input[type="text"], input[type="number"], select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-bright);
+    font-family: "SF Mono", "Fira Code", "Noto Sans SC", monospace;
+    font-size: 14px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 100px; }
+  #inputText { min-height: 180px; }
+  textarea.code { font-family: "SF Mono", "Fira Code", monospace; }
+
+  .inline-row {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start;
+  }
+  .inline-row .input-group { flex: 1; min-width: 120px; }
+
+  .flags {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    padding: 10px 0 4px;
+  }
+  .flag-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 14px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-dim);
+    font-size: 13px; cursor: pointer;
+    transition: all 0.15s;
+    font-family: "SF Mono", monospace;
+  }
+  .flag-btn:hover { border-color: var(--accent); color: var(--text-bright); }
+  .flag-btn.active {
+    background: var(--accent); border-color: var(--accent);
+    color: #fff;
+  }
+  .flag-btn .flag-desc { font-family: -apple-system, sans-serif; font-size: 11px; }
+
+  .action-row {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+  }
+  .btn {
+    padding: 8px 20px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 14px; font-weight: 500; transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--border); color: var(--text);
+  }
+  .btn-secondary:hover { background: #444; color: var(--text-bright); }
+  .btn-danger {
+    background: transparent; color: var(--red); border: 1px solid var(--red);
+  }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+
+  /* Results */
+  .result-panel { margin-top: 0; }
+  .result-tabs {
+    display: flex; gap: 0; border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .result-tab {
+    padding: 10px 20px; cursor: pointer; font-size: 13px; font-weight: 500;
+    color: var(--text-dim); border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .result-tab:hover { color: var(--text-bright); }
+  .result-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .stat-bar {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .stat-item { color: var(--text-dim); }
+  .stat-item strong { color: var(--text-bright); font-weight: 600; }
+
+  .match-card {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 16px; margin-bottom: 8px;
+  }
+  .match-card:last-child { margin-bottom: 0; }
+  .match-index {
+    font-size: 11px; color: var(--text-dim); margin-bottom: 4px;
+  }
+  .match-full {
+    font-family: "SF Mono", "Fira Code", monospace; font-size: 13px;
+    color: var(--green); word-break: break-all;
+    padding: 4px 8px; background: rgba(81,207,102,0.08); border-radius: 4px;
+    margin-bottom: 6px;
+  }
+  .match-position { font-size: 11px; color: var(--text-dim); }
+
+  .group-table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  .group-table th {
+    text-align: left; padding: 8px 12px; color: var(--text-dim);
+    border-bottom: 1px solid var(--border); font-weight: 500;
+  }
+  .group-table td {
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+    font-family: "SF Mono", "Fira Code", monospace;
+    word-break: break-all;
+  }
+  .group-table tr:hover td { background: rgba(76,110,245,0.06); }
+  .group-table .group-num { color: var(--orange); }
+  .group-table .group-name { color: var(--purple); }
+  .group-table .group-empty { color: var(--text-dim); font-style: italic; }
+
+  .highlight-text {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 13px; line-height: 1.8; white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .highlight-text .hl-match { background: rgba(76,110,245,0.3); border-radius: 2px; }
+  .highlight-text .hl-group { background: rgba(204,93,232,0.3); border-radius: 2px; }
+
+  .replace-area { margin-top: 12px; }
+  .replace-output {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; margin-top: 8px;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 13px; white-space: pre-wrap; word-break: break-all;
+    min-height: 40px; color: var(--text-bright);
+  }
+
+  .error-msg {
+    background: rgba(255,107,107,0.1); border: 1px solid var(--red);
+    border-radius: 8px; padding: 10px 14px; color: var(--red);
+    font-size: 13px; font-family: "SF Mono", monospace; margin-bottom: 12px;
+  }
+
+  .examples {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .example-btn {
+    padding: 4px 12px; border-radius: 4px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-dim); font-size: 12px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .example-btn:hover { border-color: var(--accent); color: var(--text-bright); }
+
+  .replace-ref { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+  @media (max-width: 600px) {
+    .container { padding: 16px 12px; }
+    .inline-row .input-group { min-width: 100%; }
+    .result-tab { padding: 8px 12px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>🔍 正则表达式提取器 <small>v2.0</small></h1>
+  <p class="subtitle">在线测试、提取和替换文本 · 支持捕获组 · 实时匹配</p>
+
+  <!-- 输入区 -->
+  <div class="card">
+    <div class="card-title">📄 输入文本</div>
+    <textarea id="inputText" class="code" placeholder="在此粘贴或输入要匹配的文本…"></textarea>
+  </div>
+
+  <!-- 正则配置 -->
+  <div class="card">
+    <div class="card-title">🎯 正则表达式</div>
+
+    <div class="examples">
+      <button class="example-btn" data-pattern="(\w+)@(\w+\.\w+)" data-text="联系人: alice@example.com, bob@test.org">提取邮箱</button>
+      <button class="example-btn" data-pattern="1[3-9]\d{9}" data-text="电话: 13800138000, 15912345678">提取手机号</button>
+      <button class="example-btn" data-pattern="(\d{4})-(\d{2})-(\d{2})" data-text="日期: 2025-06-06, 2024-12-25">提取日期</button>
+      <button class="example-btn" data-pattern="https?://[^\s]+" data-text="网址: 访问 https://example.com/path?q=1">提取网址</button>
+    </div>
+
+    <div class="inline-row">
+      <div class="input-group" style="flex:3">
+        <div class="input-label">
+          <span>/ 模式</span>
+          <span style="font-family:monospace;color:var(--accent)">/pattern/flags</span>
+        </div>
+        <input type="text" id="regexPattern" placeholder="输入正则表达式，如 \d{3}-\d{4}-\d{4}" class="code">
+      </div>
+      <div class="input-group" style="flex:0 0 120px">
+        <div class="input-label">
+          <span>替换文本</span>
+        </div>
+        <input type="text" id="replacePattern" placeholder="$1-$2" class="code">
+      </div>
+    </div>
+
+    <div class="flags">
+      <button class="flag-btn active" data-flag="g">g <span class="flag-desc">全局</span></button>
+      <button class="flag-btn" data-flag="i">i <span class="flag-desc">忽略大小写</span></button>
+      <button class="flag-btn" data-flag="m">m <span class="flag-desc">多行模式</span></button>
+      <button class="flag-btn" data-flag="s">s <span class="flag-desc">点号匹配换行</span></button>
+      <button class="flag-btn" data-flag="u">u <span class="flag-desc">Unicode</span></button>
+      <button class="flag-btn" data-flag="y">y <span class="flag-desc">粘性</span></button>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-primary" id="btnMatch">▶ 执行匹配</button>
+      <button class="btn btn-secondary" id="btnReplace">↔ 执行替换</button>
+      <button class="btn btn-danger" id="btnClear">✕ 清空</button>
+    </div>
+  </div>
+
+  <!-- 结果 -->
+  <div class="card result-panel">
+    <div class="card-title">📊 匹配结果</div>
+
+    <div class="result-tabs">
+      <div class="result-tab active" data-tab="matches">匹配列表</div>
+      <div class="result-tab" data-tab="groups">捕获组</div>
+      <div class="result-tab" data-tab="highlight">高亮</div>
+      <div class="result-tab" data-tab="replace">替换</div>
+    </div>
+
+    <div id="resultContent">
+      <div class="stat-bar">
+        <div class="stat-item">匹配数: <strong id="matchCount">-</strong></div>
+        <div class="stat-item">用时: <strong id="execTime">-</strong></div>
+      </div>
+
+      <div id="tabMatches" class="tab-content active">
+        <div id="matchList"><div class="stat-item" style="color:var(--text-dim)">输入正则并点击「执行匹配」开始</div></div>
+      </div>
+
+      <div id="tabGroups" class="tab-content">
+        <div id="groupList"><div class="stat-item" style="color:var(--text-dim)">匹配后将在此显示捕获组</div></div>
+      </div>
+
+      <div id="tabHighlight" class="tab-content">
+        <div id="highlightContent"><div class="stat-item" style="color:var(--text-dim)">匹配后将在此显示高亮文本</div></div>
+      </div>
+
+      <div id="tabReplace" class="tab-content">
+        <div class="replace-area">
+          <div class="input-label"><span>替换结果</span></div>
+          <div id="replaceResult" class="replace-output">输入替换文本后点击「执行替换」</div>
+          <div class="replace-ref">替换引用: <code>$1</code> <code>$2</code> … 捕获组 · <code>$&amp;</code> 完整匹配 · <code>$`</code> 匹配前 · <code>$'</code> 匹配后</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用说明 -->
+  <div class="card" style="font-size:13px;color:var(--text-dim)">
+    <div class="card-title">📖 使用说明</div>
+    <p><strong>语法提示:</strong></p>
+    <ul style="margin:8px 0 0 20px;list-style:disc;line-height:1.8">
+      <li><code>.</code> — 匹配任意字符</li>
+      <li><code>\d</code> — 数字 &nbsp; <code>\w</code> — 单词字符 &nbsp; <code>\s</code> — 空白</li>
+      <li><code>[abc]</code> — 字符集 &nbsp; <code>[^abc]</code> — 否定字符集</li>
+      <li><code>*</code> 零或多个 &nbsp; <code>+</code> 一个或多个 &nbsp; <code>?</code> 零或一个</li>
+      <li><code>{n,m}</code> — 重复次数 &nbsp; <code>(...)</code> — 捕获组</li>
+      <li><code>(?&lt;name&gt;...)</code> — 命名捕获组 &nbsp; <code>(?:...)</code> — 非捕获组</li>
+      <li><code>(?=...)</code> — 正向先行断言 &nbsp; <code>(?!...)</code> — 负向先行断言</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  const inputText = document.getElementById('inputText');
+  const regexPattern = document.getElementById('regexPattern');
+  const replacePattern = document.getElementById('replacePattern');
+  const btnMatch = document.getElementById('btnMatch');
+  const btnReplace = document.getElementById('btnReplace');
+  const btnClear = document.getElementById('btnClear');
+  const flagBtns = document.querySelectorAll('.flag-btn');
+  const exampleBtns = document.querySelectorAll('.example-btn');
+  const tabs = document.querySelectorAll('.result-tab');
+  const matchCount = document.getElementById('matchCount');
+  const execTime = document.getElementById('execTime');
+  const matchList = document.getElementById('matchList');
+  const groupList = document.getElementById('groupList');
+  const highlightContent = document.getElementById('highlightContent');
+  const replaceResult = document.getElementById('replaceResult');
+
+  function getFlags() {
+    return Array.from(flagBtns).filter(b => b.classList.contains('active')).map(b => b.dataset.flag).join('');
+  }
+
+  function getRegex() {
+    const pattern = regexPattern.value.trim();
+    const flags = getFlags();
+    if (!pattern) throw new Error('请输入正则表达式');
+    return new RegExp(pattern, flags);
+  }
+
+  function execMatch() {
+    const startTime = performance.now();
+    const text = inputText.value;
+    const pattern = regexPattern.value.trim();
+    const flags = getFlags();
+
+    // 清除旧错误
+    document.querySelectorAll('.error-msg').forEach(e => e.remove());
+
+    if (!pattern) {
+      matchCount.textContent = '-';
+      execTime.textContent = '-';
+      matchList.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">请输入正则表达式</div>';
+      groupList.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">请输入正则表达式</div>';
+      highlightContent.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">请输入正则表达式</div>';
+      replaceResult.textContent = '请输入正则表达式';
+      return;
+    }
+
+    let regex;
+    try {
+      regex = new RegExp(pattern, flags);
+    } catch(e) {
+      showError(e.message);
+      return;
+    }
+
+    const matches = [];
+    const groups = [];
+    let m;
+
+    // 全局模式下循环匹配
+    if (flags.includes('g')) {
+      while ((m = regex.exec(text)) !== null) {
+        matches.push({ full: m[0], index: m.index, groups: m.groups });
+        const groupRow = { index: m.index, full: m[0], captures: [] };
+        for (let i = 1; i < m.length; i++) {
+          groupRow.captures.push({ num: i, name: null, value: m[i] });
+        }
+        if (m.groups) {
+          for (const [name, val] of Object.entries(m.groups)) {
+            const existing = groupRow.captures.find(c => c.name === name);
+            if (!existing) {
+              groupRow.captures.push({ num: null, name, value: val });
+            }
+          }
+        }
+        groups.push(groupRow);
+        if (m.index === regex.lastIndex) regex.lastIndex++;
+      }
+    } else {
+      m = regex.exec(text);
+      if (m) {
+        matches.push({ full: m[0], index: m.index, groups: m.groups });
+        const groupRow = { index: m.index, full: m[0], captures: [] };
+        for (let i = 1; i < m.length; i++) {
+          groupRow.captures.push({ num: i, name: null, value: m[i] });
+        }
+        if (m.groups) {
+          for (const [name, val] of Object.entries(m.groups)) {
+            const existing = groupRow.captures.find(c => c.name === name);
+            if (!existing) {
+              groupRow.captures.push({ num: null, name, value: val });
+            }
+          }
+        }
+        groups.push(groupRow);
+      }
+    }
+
+    const elapsed = ((performance.now() - startTime)).toFixed(2);
+    matchCount.textContent = matches.length;
+    execTime.textContent = elapsed + 'ms';
+
+    renderMatches(matches);
+    renderGroups(groups);
+    renderHighlight(text, matches, groups);
+    renderReplace();
+  }
+
+  function showError(msg) {
+    document.querySelectorAll('.error-msg').forEach(e => e.remove());
+    const err = document.createElement('div');
+    err.className = 'error-msg';
+    err.textContent = '⚠ 正则错误: ' + msg;
+    const card = document.querySelector('.result-panel .card-title');
+    card.parentNode.insertBefore(err, card.nextSibling);
+  }
+
+  function renderMatches(matches) {
+    if (matches.length === 0) {
+      matchList.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">无匹配结果</div>';
+      return;
+    }
+    matchList.innerHTML = matches.map((m, i) => `
+      <div class="match-card">
+        <div class="match-index">#${i + 1}</div>
+        <div class="match-full">${escapeHtml(m.full)}</div>
+        <div class="match-position">位置: ${m.index} – ${m.index + m.full.length}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderGroups(groups) {
+    if (groups.length === 0) {
+      groupList.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">无捕获组</div>';
+      return;
+    }
+    const hasCapture = groups.some(g => g.captures.length > 0);
+    if (!hasCapture) {
+      groupList.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">正则中未使用捕获组 <code>(...)</code></div>';
+      return;
+    }
+    groupList.innerHTML = groups.map((g, gi) => `
+      <div class="match-card">
+        <div class="match-index">#${gi + 1} — 完整匹配: ${escapeHtml(g.full)} (位置 ${g.index})</div>
+        <table class="group-table">
+          <thead><tr><th>#</th><th>名称</th><th>捕获值</th></tr></thead>
+          <tbody>
+            ${g.captures.map(c => `
+              <tr>
+                <td class="group-num">${c.num !== null ? c.num : '-'}</td>
+                <td class="group-name">${c.name ? '$&lt;' + escapeHtml(c.name) + '&gt;' : '-'}</td>
+                <td class="${c.value === undefined ? 'group-empty' : ''}">${c.value !== undefined ? escapeHtml(String(c.value)) : '(未捕获)'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `).join('');
+  }
+
+  function renderHighlight(text, matches, groups) {
+    if (matches.length === 0) {
+      highlightContent.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">无匹配内容可高亮</div>';
+      return;
+    }
+    let html = '';
+    let lastEnd = 0;
+    for (const m of matches) {
+      if (m.index > lastEnd) {
+        html += escapeHtml(text.slice(lastEnd, m.index));
+      }
+      html += `<span class="hl-match">${escapeHtml(m.full)}</span>`;
+      lastEnd = m.index + m.full.length;
+    }
+    if (lastEnd < text.length) {
+      html += escapeHtml(text.slice(lastEnd));
+    }
+    highlightContent.innerHTML = `<div class="highlight-text">${html}</div>`;
+  }
+
+  function execReplace() {
+    execMatch(); // 先执行匹配刷新状态
+    renderReplace();
+  }
+
+  function renderReplace() {
+    const text = inputText.value;
+    const pattern = regexPattern.value.trim();
+    const replacement = replacePattern.value;
+    const flags = getFlags();
+
+    if (!pattern) {
+      replaceResult.textContent = '请输入正则表达式';
+      return;
+    }
+    if (!replacement) {
+      replaceResult.textContent = '请输入替换文本';
+      return;
+    }
+
+    let regex;
+    try {
+      regex = new RegExp(pattern, flags);
+    } catch(e) {
+      // error already shown via execMatch
+      return;
+    }
+
+    try {
+      const result = text.replace(regex, replacement);
+      replaceResult.textContent = result;
+    } catch(e) {
+      replaceResult.textContent = '替换错误: ' + e.message;
+    }
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // 示例按钮
+  exampleBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      regexPattern.value = btn.dataset.pattern;
+      if (btn.dataset.text) inputText.value = btn.dataset.text;
+      execMatch();
+    });
+  });
+
+  // 标志按钮
+  flagBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const flag = btn.dataset.flag;
+      // g 标志特殊处理 — 移除则全部匹配改为非全局
+      btn.classList.toggle('active');
+    });
+  });
+
+  // 主按钮
+  btnMatch.addEventListener('click', execMatch);
+  btnReplace.addEventListener('click', execReplace);
+  btnClear.addEventListener('click', () => {
+    inputText.value = '';
+    regexPattern.value = '';
+    replacePattern.value = '';
+    matchCount.textContent = '-';
+    execTime.textContent = '-';
+    matchList.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">输入正则并点击「执行匹配」开始</div>';
+    groupList.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">匹配后将在此显示捕获组</div>';
+    highlightContent.innerHTML = '<div class="stat-item" style="color:var(--text-dim)">匹配后将在此显示高亮文本</div>';
+    replaceResult.textContent = '输入替换文本后点击「执行替换」';
+    document.querySelectorAll('.error-msg').forEach(e => e.remove());
+  });
+
+  // Tab 切换
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+      document.getElementById('tab' + tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)).classList.add('active');
+    });
+  });
+
+  // Ctrl+Enter 快捷匹配
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault();
+      btnMatch.click();
+    }
+  });
+
+  // 初始示例
+  inputText.value = "联系人: alice@example.com, bob@test.org\n电话: 13800138000\n日期: 2025-06-06\n网址: https://example.com/path?q=1 还有 http://test.org";
+  regexPattern.value = '(\\w+)@(\\w+\\.\\w+)';
+  replacePattern.value = '$2 → $1';
+  execMatch();
+})();
+</script>
+</body>
+</html>
